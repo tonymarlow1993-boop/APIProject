@@ -15,32 +15,35 @@ import org.json.JSONArray;
 import org.json.JSONException;
 
 public class QuizAPI {
-    public static Optional<String> fetchType(String pokemon) throws IOException, InterruptedException, JSONException {
-        pokemon = pokemon.trim().toLowerCase();
-        String encodedPokemon = URLEncoder.encode(pokemon, StandardCharsets.UTF_8);
-        String url = String.format("https://pokeapi.co/api/v2/pokemon/" + encodedPokemon);
 
-        HttpClient client2 = HttpClient.newHttpClient();
+    public static Optional<String> fetchType(String pokemon) throws IOException, InterruptedException, JSONException {
+        pokemon = pokemon.trim().toLowerCase(); // trim white space, and convert to lowercase for pokeAPI
+        pokemon = pokemon.replaceAll("[.']", "").replaceAll("[\\s:]+", "-"); // format names for pokeAPI
+        String encodedPokemon = URLEncoder.encode(pokemon, StandardCharsets.UTF_8); // encode as a safety measure
+        String url = String.format("https://pokeapi.co/api/v2/pokemon/" + encodedPokemon); // create URL
+
+        HttpClient client2 = HttpClient.newHttpClient(); // send URL request and retrieve response
         HttpRequest request2 = HttpRequest.newBuilder().uri(URI.create(url)).build();
         HttpResponse<String> response2 = client2.send(request2, HttpResponse.BodyHandlers.ofString());
 
-        if (response2.statusCode() != 200) {
+        if (response2.statusCode() != 200) { // check to see if the request returns positive
 
-            return Optional.empty();
+            return Optional.empty(); // return optional as a safety to return to main while loop in Main
         }
 
-        JSONObject poke = new JSONObject(response2.body());
+        JSONObject poke = new JSONObject(response2.body()); // parse through API response to get the required
+                                                            // information
         JSONArray firstSlot = poke.getJSONArray("types");
         JSONObject typeApi = firstSlot.getJSONObject(0);
         JSONObject typeList = typeApi.getJSONObject("type");
         String type = typeList.getString("name");
 
-        return Optional.of(type);
+        return Optional.of(type); // return the type of the pokemon for topic conversion
     }
 
     public static int typeToTopic(String type) throws IOException, InterruptedException, JSONException {
 
-        return switch (type) {
+        return switch (type) { // convert pokemon type to an integer for OpenTDB
             case "fire", "poison" -> 17; // Science & Nature
             case "water", "ground" -> 22; // Geography
             case "grass", "bug" -> 27; // Animals
@@ -59,11 +62,12 @@ public class QuizAPI {
         };
     }
 
-    public static JSONObject getQuiz(String type, String difficulty, int questions)
+    public static JSONObject getQuiz(String type, String difficulty)
             throws IOException, InterruptedException {
-
-        difficulty = difficulty.toLowerCase();
-        String url = String.format("https://opentdb.com/api.php?amount=10");
+        int topic = typeToTopic(type);
+        difficulty = difficulty.toLowerCase().trim(); // trim white space and convert to lowercase for API
+        String url = String.format(
+                "https://opentdb.com/api.php?amount=10&category=" + topic + "&difficulty=" + difficulty);
 
         HttpClient client = HttpClient.newHttpClient();
         HttpRequest request = HttpRequest.newBuilder().uri(URI.create(url)).build();
@@ -87,12 +91,32 @@ public class QuizAPI {
             if (typeResult.isPresent()) {
                 validPokemon = input.trim();
                 foundType = typeResult.get();
-                System.out.println("Found " + validPokemon + "!");
+                System.out.println("Found " + validPokemon + "! Proceeding to quiz structure.");
             } else {
                 System.out
                         .println("There is no Pokémon named " + input + "! Please check your spelling and try again.");
             }
 
+        }
+        System.out.println("How difficult would you like your quiz to be?");
+        System.out.println("(easy, medium, hard)");
+        boolean quizReady = false;
+
+        while (quizReady == false) {
+            String input = scanner.nextLine();
+            String difficulty = "";
+
+            if (!input.equalsIgnoreCase("easy") && !input.equalsIgnoreCase("medium")
+                    && !input.equalsIgnoreCase("hard")) {
+
+                System.out.println("Please choose a valid difficulty.");
+                quizReady = false;
+            } else {
+
+                difficulty = input.toLowerCase();
+                System.out.println("You have selected " + difficulty + ".");
+                quizReady = true;
+            }
         }
 
         scanner.close();
